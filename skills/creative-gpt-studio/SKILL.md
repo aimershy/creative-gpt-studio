@@ -64,7 +64,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.gemini\config\skills
 
 说明：
 - 若本技能安装在项目目录 `.agents\skills\creative-gpt-studio\` 下，请改用该目录下的 `scripts\dispatch-production.ps1`。
-- 每次调用会自动在 `<ProjectDir>\.creative-studio\` 下记录 `round-XX-reply.md` 和 `state.json`（含轮次、状态、会话 ID）。
+- 每次调用会自动在 `<ProjectDir>\.creative-studio\` 下生成：
+  - `round-XX-reply.md`：GPT 最终回复
+  - `round-XX-transcript.md`：干净可读的完整中文对话与工具动作记录（自动过滤大段 base64 图片噪点）
+  - `resume-gpt.cmd`：双击即可直接进入 Codex 交互式终端继续与 GPT 聊天
+  - `state.json`：轮次、状态、会话 ID 与 `ResumeCommand`
+- 如希望任务直接落在 **Codex 桌面端已有会话** 里继续执行，可在桌面端新建会话后把 Session ID 传给 `-CodexSessionId <id>`。
 - 制作类任务耗时较长，运行命令时设置充足的 `NotificationTimeoutSeconds`（如 `180` 到 `600`）。
 
 ### 5. 自动质检与返修闭环（最多自动返修 2 轮）
@@ -82,7 +87,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.gemini\config\skills
        -ResumeLast
      ```
    - 最多自动返修 **2 轮**；若 2 轮后仍未达标，立即停止并向用户如实汇报卡点与剩余差异，由用户决策。
-4. **若全部通过**：向用户输出简洁的《交付验收报告》（完成摘要、验收清单逐项结果、关键产物链接、总轮次与留档路径）。
+4. **若全部通过**：向用户输出简洁的《交付验收报告》（完成摘要、验收清单逐项结果、关键产物链接、`round-XX-transcript.md` 对话记录链接、`resume-gpt.cmd` 一键续聊启动器链接以及 `ResumeCommand`）。
 
 ## 自检与排查
 
