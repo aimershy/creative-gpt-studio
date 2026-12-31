@@ -27,7 +27,8 @@ $files = @(
     @{ Rel = 'references\brief-video.md'; Remote = 'skills/creative-gpt-studio/references/brief-video.md' },
     @{ Rel = 'references\brief-ppt.md'; Remote = 'skills/creative-gpt-studio/references/brief-ppt.md' },
     @{ Rel = 'references\brief-code.md'; Remote = 'skills/creative-gpt-studio/references/brief-code.md' },
-    @{ Rel = 'scripts\dispatch-production.ps1'; Remote = 'skills/creative-gpt-studio/scripts/dispatch-production.ps1' }
+    @{ Rel = 'scripts\dispatch-production.ps1'; Remote = 'skills/creative-gpt-studio/scripts/dispatch-production.ps1' },
+    @{ Rel = 'scripts\export-codex-transcript.ps1'; Remote = 'skills/creative-gpt-studio/scripts/export-codex-transcript.ps1' }
 )
 
 $localSkillRoot = $null
