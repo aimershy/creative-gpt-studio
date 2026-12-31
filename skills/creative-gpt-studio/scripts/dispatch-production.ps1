@@ -11,6 +11,7 @@ param(
     [string]$VmMode = 'auto',
     [string]$VmWorkDir,
     [string]$Model,
+    [string]$CodexSessionId,
     [string]$VmTimeout = '15m',
     [switch]$ResumeLast,
     [string]$ConversationId,
@@ -149,6 +150,9 @@ if (Test-Path -LiteralPath $statePath -PathType Leaf) {
 $round = $lastRound + 1
 $roundLabel = '{0:D2}' -f $round
 $replyFile = Join-Path $stateDir "round-$roundLabel-reply.md"
+$transcriptFile = ''
+$resumeCmd = ''
+$resumeLauncher = ''
 $shouldResume = $ResumeLast.IsPresent -or $useFeedback
 
 $runExit = 1
@@ -176,7 +180,10 @@ if ($Target -eq 'host-gpt') {
         $invokeArgs.Add('-Model')
         $invokeArgs.Add($Model)
     }
-    if ($shouldResume) {
+    if (-not [string]::IsNullOrWhiteSpace($CodexSessionId)) {
+        $invokeArgs.Add('-ResumeSessionId')
+        $invokeArgs.Add($CodexSessionId)
+    } elseif ($shouldResume) {
         $invokeArgs.Add('-ResumeLast')
     }
     if ($Ephemeral.IsPresent) {
@@ -187,10 +194,51 @@ if ($Target -eq 'host-gpt') {
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & powershell @argArr
+        & powershell @argArr | ForEach-Object {
+            if ($null -ne $_) {
+                $lineStr = $_.ToString()
+                Write-Output $lineStr
+                if ($lineStr -match '^CodexSessionId:\s*([0-9a-fA-F-]+)') {
+                    $detectedConvId = $matches[1].Trim()
+                } elseif (-not $detectedConvId -and $lineStr -match '^session id:\s*([0-9a-fA-F-]+)') {
+                    $detectedConvId = $matches[1].Trim()
+                } elseif ($lineStr -match '^ResumeCommand:\s*(.+)$') {
+                    $resumeCmd = $matches[1].Trim()
+                }
+            }
+        }
         $runExit = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $prevEap
+    }
+
+    $exporterPath = Join-Path $PSScriptRoot 'export-codex-transcript.ps1'
+    if (-not $Ephemeral.IsPresent -and -not [string]::IsNullOrWhiteSpace($detectedConvId) -and (Test-Path -LiteralPath $exporterPath -PathType Leaf)) {
+        $candidateTranscript = Join-Path $stateDir "round-$roundLabel-transcript.md"
+        try {
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $exporterPath -SessionId $detectedConvId -OutputFile $candidateTranscript -PromptSummaryPath $resolvedPromptPath
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $candidateTranscript -PathType Leaf)) {
+                $transcriptFile = $candidateTranscript
+            }
+        } catch {
+            Write-Warning "Transcript export failed: $($_.Exception.Message)"
+        }
+    }
+
+    if (-not $Ephemeral.IsPresent -and -not [string]::IsNullOrWhiteSpace($detectedConvId)) {
+        $codexExeForLauncher = 'codex'
+        if ($resumeCmd -match '&\s*"([^"]+)"') {
+            $codexExeForLauncher = $matches[1]
+        }
+        $candidateLauncher = Join-Path $stateDir 'resume-gpt.cmd'
+        $cmdLines = @(
+            '@echo off',
+            'chcp 65001 >nul',
+            "cd /d `"$resolvedProjectDir`"",
+            "`"$codexExeForLauncher`" resume $detectedConvId"
+        ) -join "`r`n"
+        [System.IO.File]::WriteAllText($candidateLauncher, ($cmdLines + "`r`n"), $utf8NoBom)
+        $resumeLauncher = $candidateLauncher
     }
 } else {
     if (-not (Test-Path -LiteralPath $vmRunner -PathType Leaf)) {
@@ -254,7 +302,10 @@ $entry = [ordered]@{
     Target         = $Target
     PromptFile     = $resolvedPromptPath
     ReplyFile      = $replyFile
+    TranscriptFile = $transcriptFile
+    ResumeLauncher = $resumeLauncher
     ConversationId = $detectedConvId
+    ResumeCommand  = $resumeCmd
     ExitCode       = $runExit
     Status         = $statusText
     Timestamp      = (Get-Date).ToString('o')
@@ -267,6 +318,9 @@ $newState = [ordered]@{
     LastTarget         = $Target
     LastRound          = $round
     LastConversationId = $detectedConvId
+    LastTranscriptFile = $transcriptFile
+    LastResumeLauncher = $resumeLauncher
+    LastResumeCommand  = $resumeCmd
     LastStatus         = $statusText
     LastReplyFile      = $replyFile
     History            = $historyList.ToArray()
@@ -279,6 +333,15 @@ Write-Output "Target: $Target"
 Write-Output "Status: $statusText (exit $runExit)"
 if (-not [string]::IsNullOrWhiteSpace($detectedConvId)) {
     Write-Output "ConversationId: $detectedConvId"
+}
+if (-not [string]::IsNullOrWhiteSpace($transcriptFile)) {
+    Write-Output "TranscriptFile: $transcriptFile"
+}
+if (-not [string]::IsNullOrWhiteSpace($resumeLauncher)) {
+    Write-Output "ResumeLauncher: $resumeLauncher"
+}
+if (-not [string]::IsNullOrWhiteSpace($resumeCmd)) {
+    Write-Output "ResumeCommand: $resumeCmd"
 }
 Write-Output "ReplyFile: $replyFile"
 Write-Output "StateFile: $statePath"
