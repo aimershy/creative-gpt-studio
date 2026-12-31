@@ -28,10 +28,14 @@
 <ProjectDir>/
 ├── creative-brief.md              # 已确认的正式创意策划与制作工单
 └── .creative-studio/
-    ├── state.json                 # 轮次、执行端、状态与会话 ID 记录
-    ├── round-01-reply.md          # 第 1 轮制作回复
+    ├── state.json                 # 轮次、执行端、状态、会话 ID 与 ResumeCommand
+    ├── round-01-reply.md          # 第 1 轮最终回复
+    ├── round-01-transcript.md     # 干净可读的完整中文对话与工具摘要（已过滤 base64）
+    ├── resume-gpt.cmd             # 双击直接打开 Codex 交互聊天并续上 GPT 对话
     └── round-01-feedback.md       #（如有）质检打回返修单
 ```
+
+> **提示**：由于 Codex 桌面端默认不显示无头 `codex exec` 创建的会话，推荐直接查看 `round-XX-transcript.md` 或双击 `resume-gpt.cmd` 续聊；如果希望某次执行直接出现在 Codex 桌面端侧边栏，可先在桌面端新建会话并把其 Session ID 通过 `-CodexSessionId <id>` 传入。
 
 ## 其他设备一键安装（Windows PowerShell）
 
